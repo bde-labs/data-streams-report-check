@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -u
+cd "$(dirname "$0")" || exit 1
+export PYTHONDONTWRITEBYTECODE=1
+fail=0
+python3 -B -m unittest discover -s tests -t . || fail=1
+run() { python3 -B -m data_streams_report_check --reports samples/$1 --policy samples/$2 --now 1700000000 >/dev/null 2>&1; echo $?; }
+[ "$(run good.jsonl policy.json)" -eq 0 ] || { echo "expected exit 0 for good.jsonl"; fail=1; }
+[ "$(run bad.jsonl policy.json)" -eq 1 ] || { echo "expected exit 1 for bad.jsonl"; fail=1; }
+[ "$(run replay.jsonl policy.json)" -eq 1 ] || { echo "expected exit 1 for replay.jsonl"; fail=1; }
+[ "$(run good.jsonl bad_policy.json)" -eq 2 ] || { echo "expected exit 2 for bad_policy.json"; fail=1; }
+python3 -B -m data_streams_report_check --bogus >/dev/null 2>&1
+[ $? -eq 2 ] || { echo "expected exit 2 for --bogus"; fail=1; }
+if [ $fail -eq 0 ]; then echo "check: ok"; else echo "check: FAILED"; fi
+exit $fail
